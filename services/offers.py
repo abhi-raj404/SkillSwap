@@ -233,7 +233,20 @@ def get_mentor_offers(conn: sqlite3.Connection, mentor_id: int) -> list[dict]:
         """,
         (now_iso, mentor_id),
     ).fetchall()
-    return [dict(r) for r in rows]
+    return [
+        {
+            "id": r["id"],
+            "title": r["title"],
+            "category": r["category"],
+            "level": r["level"],
+            "duration_min": int(r["duration_min"]),
+            "cost_credits": int(r["cost_credits"]),
+            "open_slots": int(r["open_slots"]),
+            "avg_rating": float(r["avg_rating"]) if r["avg_rating"] is not None else None,
+            "rating_count": int(r["rating_count"]),
+        }
+        for r in rows
+    ]
 
 
 def create_offer(
