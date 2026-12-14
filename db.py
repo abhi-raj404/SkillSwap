@@ -131,12 +131,30 @@ class DBConnection:
         self._conn = raw_conn
         self._in_tx = False
 
+    def _run_pg_cursor(self, pg_sql: str, params_tuple: tuple):
+        cur = self._conn.cursor()
+        if self._in_tx or not params_tuple:
+            cur.execute(pg_sql, params_tuple)
+            return cur
+        # Pin one PgBouncer backend across pg8000's multi-SYNC Parse/Describe/Bind flow.
+        tx_cur = self._conn.cursor()
+        tx_cur.execute("BEGIN;")
+        try:
+            cur.execute(pg_sql, params_tuple)
+            tx_cur.execute("COMMIT;")
+        except Exception:
+            try:
+                tx_cur.execute("ROLLBACK;")
+            except Exception:
+                pass
+            raise
+        return cur
+
     def execute(self, sql: str, params=()):
         if self.backend == "sqlite":
             return self._conn.execute(sql, params)
         pg_sql = translate_qmarks_to_pg(sql)
-        cur = self._conn.cursor()
-        cur.execute(pg_sql, tuple(params))
+        cur = self._run_pg_cursor(pg_sql, tuple(params))
         return _PgCursorWrapper(cur)
 
     def insert_returning_id(self, sql: str, params=()) -> int:
@@ -145,8 +163,7 @@ class DBConnection:
             return int(cur.lastrowid)
         base_sql = sql.strip().rstrip(";")
         pg_sql = translate_qmarks_to_pg(f"{base_sql} RETURNING id;")
-        cur = self._conn.cursor()
-        cur.execute(pg_sql, tuple(params))
+        cur = self._run_pg_cursor(pg_sql, tuple(params))
         row = cur.fetchone()
         return int(row[0])
 
@@ -245,12 +262,15 @@ def transaction(conn: DBConnection):
     else:
         cur = conn._conn.cursor()
         cur.execute("BEGIN;")
-        cur.execute("SELECT pg_advisory_xact_lock(2601040079);")
         try:
+            cur.execute("SELECT pg_advisory_xact_lock(2601040079);")
             yield conn
             cur.execute("COMMIT;")
         except Exception:
-            cur.execute("ROLLBACK;")
+            try:
+                cur.execute("ROLLBACK;")
+            except Exception:
+                pass
             raise
         finally:
             conn._in_tx = False

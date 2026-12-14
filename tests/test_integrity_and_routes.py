@@ -206,3 +206,48 @@ def test_csv_formula_neutralization_and_pg_qmark_translation():
         db.translate_qmarks_to_pg(sql)
         == "SELECT * FROM offers WHERE title = %s AND note = 'why?' AND id = %s;"
     )
+
+
+def test_pg_parameterized_queries_pin_transaction_outside_tx():
+    log: list[tuple[str, tuple]] = []
+
+    class FakeCursor:
+        def __init__(self):
+            self.description = [("total",)]
+            self._rows = [(42,)]
+
+        def execute(self, sql, params=()):
+            log.append((sql, tuple(params)))
+
+        def fetchone(self):
+            return self._rows[0]
+
+    class FakeRawConn:
+        def cursor(self):
+            return FakeCursor()
+
+    pg_conn = db.DBConnection("postgres", FakeRawConn())
+
+    # Parameterized standalone read wraps in BEGIN / COMMIT so PgBouncer pins the backend
+    row = pg_conn.execute("SELECT ? AS total;", (42,)).fetchone()
+    assert row["total"] == 42
+    assert [s for s, _ in log] == ["BEGIN;", "SELECT %s AS total;", "COMMIT;"]
+
+    # Parameterless simple query skips extra BEGIN / COMMIT
+    log.clear()
+    pg_conn.execute("SELECT 1;")
+    assert [s for s, _ in log] == ["SELECT 1;"]
+
+    # Inside transaction(), queries reuse the active transaction without nesting
+    log.clear()
+    with db.transaction(pg_conn):
+        new_id = pg_conn.insert_returning_id(
+            "INSERT INTO members (name) VALUES (?);", ("Test",)
+        )
+        assert new_id == 42
+    assert [s for s, _ in log] == [
+        "BEGIN;",
+        "SELECT pg_advisory_xact_lock(2601040079);",
+        "INSERT INTO members (name) VALUES (%s) RETURNING id;",
+        "COMMIT;",
+    ]
