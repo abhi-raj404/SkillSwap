@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Integrity Check{% endblock %}
+
+{% block content %}
+<section class="hero-bar">
+  <div>
+    <h1>Credit Integrity Check</h1>
+    <p class="subtitle">Automated verification of wallet reconciliation and global credit conservation.</p>
+  </div>
+  <div>
+    {% if report.passed %}
+      <span class="chip chip-green">{{ icon('shield-check', 13) }} ALL CHECKS PASS</span>
+    {% else %}
+      <span class="chip chip-red">{{ icon('x-circle', 13) }} INTEGRITY FAILURE</span>
+    {% endif %}
+  </div>
+</section>
+
+<section class="section-block">
+  <h2>Invariants</h2>
+  <div class="stack-list">
+    {% for chk in report.checks %}
+      <div class="card check-row">
+        <div>
+          <strong>{{ chk.id }} — {{ chk.name }}</strong>
+          <div class="muted">{{ chk.detail }}</div>
+        </div>
+        <span class="chip {{ 'chip-green' if chk.passed else 'chip-red' }}">
+          {{ icon('check-circle' if chk.passed else 'x-circle', 12) }}
+          {{ 'PASS' if chk.passed else 'FAIL' }}
+        </span>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="reconcile-bar inline-icon-text">
+    {{ icon('check-circle', 16) }}
+    <span>
+      Global conservation:
+      <strong>{{ report.summary.total_balances }}</strong> in member wallets
+      + <strong>{{ report.summary.held_credits }}</strong> held in active Booked sessions
+      + <strong>{{ report.summary.pool_credits }}</strong> in platform pool
+      = <strong>{{ report.summary.actual_global }}</strong>
+      (Expected: <strong>{{ report.summary.expected_global }}</strong> across {{ report.summary.member_count }} members)
+    </span>
+  </div>
+</section>
+
+<section class="section-block">
+  <h2>Member Balances</h2>
+  <div class="table-wrap">
+    <table class="responsive-table">
+      <thead>
+        <tr>
+          <th>Member</th>
+          <th>Starting</th>
+          <th>Ledger Sum</th>
+          <th>Balance</th>
+          <th>I1 (Reconciles)</th>
+          <th>I2 (Non-negative)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in report.member_rows %}
+          <tr>
+            <td data-label="Member">{{ r.name }}</td>
+            <td data-label="Starting">{{ r.starting }}</td>
+            <td data-label="Ledger Sum">{{ '+' if r.ledger_sum > 0 else '' }}{{ r.ledger_sum }}</td>
+            <td data-label="Balance"><strong>{{ r.balance }}</strong></td>
+            <td data-label="I1">
+              <span class="chip {{ 'chip-green' if r.i1_ok else 'chip-red' }}">{{ icon('check-circle' if r.i1_ok else 'x-circle', 12) }} {{ 'PASS' if r.i1_ok else 'FAIL' }}</span>
+            </td>
+            <td data-label="I2">
+              <span class="chip {{ 'chip-green' if r.i2_ok else 'chip-red' }}">{{ icon('check-circle' if r.i2_ok else 'x-circle', 12) }} {{ 'PASS' if r.i2_ok else 'FAIL' }}</span>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

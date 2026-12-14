@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon, cat_icon %}
+{% block title %}{{ offer.title }}{% endblock %}
+
+{% block content %}
+<div class="breadcrumb">
+  <a href="{{ url_for('marketplace') }}" class="inline-icon-text">{{ icon('arrow-left', 14) }}<span>Back to Marketplace</span></a>
+</div>
+
+<section class="card detail-card">
+  <div class="offer-card-top">
+    <span class="tag">{{ cat_icon(offer.category) }}<span>{{ offer.category }}</span></span>
+    {% if is_owner %}
+      <span class="chip chip-grey">{{ icon('lock', 12) }} Your offer</span>
+    {% elif offer.open_slots == 0 %}
+      <span class="chip chip-red">{{ icon('x-circle', 12) }} Fully Booked</span>
+    {% else %}
+      <span class="chip chip-blue">{{ icon('calendar', 12) }} {{ offer.open_slots }} open slot{{ 's' if offer.open_slots != 1 else '' }}</span>
+    {% endif %}
+  </div>
+
+  <h1>{{ offer.title }}</h1>
+
+  <div class="mentor-row detail-mentor">
+    <span class="avatar avatar-{{ (offer.mentor_id % 6) + 1 }}" aria-hidden="true">{{ offer.mentor_name | initials }}</span>
+    <span>Taught by <strong>{{ offer.mentor_name }}</strong></span>
+  </div>
+
+  <div class="offer-meta">
+    <span class="meta-pill">{{ offer.level }}</span>
+    <span class="meta-pill">{{ icon('clock', 12) }} {{ offer.duration_min }} min</span>
+    <span class="meta-pill meta-cost">{{ icon('coins', 12) }} {{ offer.cost_credits }} credit{{ 's' if offer.cost_credits != 1 else '' }}</span>
+    <span class="meta-pill">
+      {% if offer.avg_rating is not none %}
+        <span class="stars rating-inline">{{ icon('star', 13) }} {{ "%.1f"|format(offer.avg_rating) }}</span> ({{ offer.rating_count }})
+      {% else %}
+        No ratings yet
+      {% endif %}
+    </span>
+  </div>
+
+  {% if offer.description %}
+    <p class="offer-desc">{{ offer.description }}</p>
+  {% endif %}
+
+  <div class="policy-note inline-icon-text">
+    {{ icon('shield-check', 16) }}
+    <span><strong>Booking &amp; Refund Policy:</strong> Credits are deducted on booking and held until completion. Cancel 2+ hours before start for a 100% refund, or under 2 hours for a 50% refund (rounded down).</span>
+  </div>
+</section>
+
+<section class="section-block">
+  <h2>Upcoming &amp; Scheduled Slots</h2>
+
+  {% if offer.slots %}
+    <div class="slot-list">
+      {% for slot in offer.slots %}
+        <div class="card slot-row">
+          <div class="slot-info">
+            <div class="slot-time inline-icon-text">{{ icon('calendar', 15) }}<span>{{ slot.start_utc | local_dt }}</span></div>
+            <div class="muted">
+              Ends {{ slot.end_utc | local_time }} · {{ slot.start_utc | relative_time }}
+            </div>
+          </div>
+
+          <div class="slot-right">
+            <div class="slot-status">
+              {% if slot.state == 'Open' %}
+                <span class="chip chip-blue">{{ icon('check-circle', 12) }} Open</span>
+              {% elif slot.state == 'Taken' %}
+                <span class="chip chip-red">{{ icon('lock', 12) }} Taken</span>
+              {% else %}
+                <span class="chip chip-grey">{{ icon('clock', 12) }} Past</span>
+              {% endif %}
+            </div>
+
+            <div class="slot-action">
+              {% if is_owner %}
+                <button type="button" class="btn btn-disabled btn-sm" disabled title="You cannot book your own offer">
+                  Your offer
+                </button>
+              {% elif not current_member %}
+                <button type="button" class="btn btn-disabled btn-sm" disabled title="Demo member session required">
+                  Unavailable
+                </button>
+              {% elif slot.state == 'Open' %}
+                {% set after_bal = current_balance - offer.cost_credits %}
+                <form method="post" action="{{ url_for('book_slot_route', slot_id=slot.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button
+                    type="submit"
+                    class="btn btn-primary btn-sm"
+                    data-confirm="Book '{{ offer.title }}' for {{ offer.cost_credits }} credit{{ '' if offer.cost_credits == 1 else 's' }}? Current balance: {{ current_balance }} → After booking: {{ after_bal }} credit{{ '' if after_bal == 1 else 's' }}."
+                  >
+                    Book ({{ offer.cost_credits }} cr)
+                  </button>
+                </form>
+              {% elif slot.state == 'Taken' %}
+                <button type="button" class="btn btn-disabled btn-sm" disabled title="Already booked by another learner">
+                  Taken
+                </button>
+              {% else %}
+                <button type="button" class="btn btn-disabled btn-sm" disabled title="This slot has already started or passed">
+                  Past
+                </button>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <p>No time slots are listed for this offer.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

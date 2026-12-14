@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}My Sessions{% endblock %}
+
+{% block content %}
+<section class="hero-bar">
+  <div>
+    <h1>My Sessions</h1>
+    <p class="subtitle">Manage your booked sessions, cancellations, schedule calendar, and mentor ratings.</p>
+  </div>
+  <div class="view-switch" role="group" aria-label="Display mode">
+    <a
+      href="{{ url_for('my_sessions', status=status_filter, view='list') }}"
+      class="tab-link inline-icon-text {% if view_mode == 'list' %}active{% endif %}"
+    >
+      {{ icon('list', 14) }}<span>List View</span>
+    </a>
+    <a
+      href="{{ url_for('my_sessions', status=status_filter, view='calendar') }}"
+      class="tab-link inline-icon-text {% if view_mode == 'calendar' %}active{% endif %}"
+    >
+      {{ icon('calendar', 14) }}<span>Calendar View</span>
+    </a>
+  </div>
+</section>
+
+<div class="tab-bar" role="tablist" aria-label="Filter sessions by status">
+  {% for tab in ['All', 'Booked', 'Completed', 'Cancelled'] %}
+    <a
+      href="{{ url_for('my_sessions', status=tab, view=view_mode) }}"
+      class="tab-link {% if status_filter == tab %}active{% endif %}"
+    >
+      {{ tab }}
+    </a>
+  {% endfor %}
+</div>
+
+<p class="muted policy-hint inline-icon-text">
+  {{ icon('shield-check', 14) }}
+  <span>Refund rule: cancel at least 2 hours before start for a full refund; less than 2 hours gives a 50% refund (rounded down).</span>
+</p>
+
+{% if sessions %}
+  {% if view_mode == 'calendar' %}
+    <div class="calendar-days">
+      {% for day in grouped_sessions %}
+        <section class="card calendar-day-card">
+          <h2 class="calendar-day-title inline-icon-text">{{ icon('calendar', 15) }}<span>{{ day.date_label }}</span></h2>
+          <div class="calendar-events">
+            {% for s in day.sessions %}
+              <div class="calendar-event">
+                <div class="calendar-time">
+                  <strong>{{ s.start_utc | local_time }}</strong>
+                  <span class="muted">to {{ s.end_utc | local_time }}</span>
+                  <div class="muted">{{ s.start_utc | relative_time }}</div>
+                </div>
+                <div class="calendar-body">
+                  <div class="calendar-head">
+                    <a href="{{ url_for('offer_detail', offer_id=s.offer_id) }}"><strong>{{ s.offer_title }}</strong></a>
+                    {% if s.status == 'Booked' %}
+                      <span class="chip chip-blue">{{ icon('calendar', 12) }} Booked</span>
+                    {% elif s.status == 'Completed' %}
+                      <span class="chip chip-green">{{ icon('check-circle', 12) }} Completed</span>
+                    {% else %}
+                      <span class="chip chip-grey">{{ icon('x-circle', 12) }} Cancelled</span>
+                    {% endif %}
+                  </div>
+                  <div class="muted">
+                    Mentor: {{ s.mentor_name }} · <code>{{ s.booking_code }}</code> · {{ s.cost_paid }} cr
+                  </div>
+                </div>
+                <div class="calendar-actions">
+                  {% if s.status == 'Booked' %}
+                    <form method="post" action="{{ url_for('cancel_session_route', booking_id=s.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button
+                        type="submit"
+                        class="btn btn-danger btn-sm"
+                        data-confirm="Cancel '{{ s.offer_title }}'? You will receive {{ s.preview_refund }} credit{{ '' if s.preview_refund == 1 else 's' }} ({{ 'full refund' if s.is_full_refund else '50% late-cancellation refund' }})."
+                      >
+                        Cancel
+                      </button>
+                    </form>
+                  {% elif s.status == 'Completed' and s.rating_stars is not none %}
+                    <span class="stars rating-inline" aria-label="Rated {{ s.rating_stars }} out of 5">
+                      {{ icon('star', 13) }} {{ s.rating_stars }}/5
+                    </span>
+                  {% elif s.status == 'Completed' %}
+                    <form method="post" action="{{ url_for('rate_session_route', booking_id=s.id) }}" class="rate-form">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <label for="cal-stars-{{ s.id }}" class="sr-only">Rate session</label>
+                      <select id="cal-stars-{{ s.id }}" name="stars" required>
+                        <option value="">Rate...</option>
+                        <option value="5">5 — Excellent</option>
+                        <option value="4">4 — Good</option>
+                        <option value="3">3 — Okay</option>
+                        <option value="2">2 — Fair</option>
+                        <option value="1">1 — Poor</option>
+                      </select>
+                      <button type="submit" class="btn btn-primary btn-sm">Submit</button>
+                    </form>
+                  {% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        </section>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="table-wrap">
+      <table class="responsive-table">
+        <thead>
+          <tr>
+            <th>Booking ID</th>
+            <th>Skill</th>
+            <th>Mentor</th>
+            <th>Start Time</th>
+            <th>Credits</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in sessions %}
+            <tr>
+              <td data-label="Booking ID"><code>{{ s.booking_code }}</code></td>
+              <td data-label="Skill">
+                <a href="{{ url_for('offer_detail', offer_id=s.offer_id) }}">{{ s.offer_title }}</a>
+              </td>
+              <td data-label="Mentor">{{ s.mentor_name }}</td>
+              <td data-label="Start Time">
+                <div>{{ s.start_utc | local_dt }}</div>
+                <div class="muted">{{ s.start_utc | relative_time }}</div>
+              </td>
+              <td data-label="Credits">{{ s.cost_paid }}</td>
+              <td data-label="Status">
+                {% if s.status == 'Booked' %}
+                  <span class="chip chip-blue">{{ icon('calendar', 12) }} Booked</span>
+                {% elif s.status == 'Completed' %}
+                  <span class="chip chip-green">{{ icon('check-circle', 12) }} Completed</span>
+                {% else %}
+                  <span class="chip chip-grey">{{ icon('x-circle', 12) }} Cancelled</span>
+                  <div class="muted">Refunded {{ s.refund_amount }} cr</div>
+                {% endif %}
+              </td>
+              <td data-label="Actions">
+                {% if s.status == 'Booked' %}
+                  <form method="post" action="{{ url_for('cancel_session_route', booking_id=s.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button
+                      type="submit"
+                      class="btn btn-danger btn-sm"
+                      data-confirm="Cancel '{{ s.offer_title }}'? You will receive {{ s.preview_refund }} credit{{ '' if s.preview_refund == 1 else 's' }} ({{ 'full refund' if s.is_full_refund else '50% late-cancellation refund' }})."
+                    >
+                      Cancel
+                    </button>
+                  </form>
+                {% elif s.status == 'Completed' %}
+                  {% if s.rating_stars is not none %}
+                    <span class="stars rating-inline" aria-label="Rated {{ s.rating_stars }} out of 5">
+                      {{ icon('star', 13) }} {{ s.rating_stars }}/5
+                    </span>
+                  {% else %}
+                    <form method="post" action="{{ url_for('rate_session_route', booking_id=s.id) }}" class="rate-form">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <label for="stars-{{ s.id }}" class="sr-only">Rate session</label>
+                      <select id="stars-{{ s.id }}" name="stars" required>
+                        <option value="">Rate...</option>
+                        <option value="5">5 — Excellent</option>
+                        <option value="4">4 — Good</option>
+                        <option value="3">3 — Okay</option>
+                        <option value="2">2 — Fair</option>
+                        <option value="1">1 — Poor</option>
+                      </select>
+                      <button type="submit" class="btn btn-primary btn-sm">Submit</button>
+                    </form>
+                  {% endif %}
+                {% else %}
+                  <span class="muted">—</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+{% else %}
+  <div class="empty-state">
+    <p>You have no sessions yet. Browse the marketplace.</p>
+    <a href="{{ url_for('marketplace') }}" class="btn btn-primary">{{ icon('marketplace', 15) }}<span>Browse Marketplace</span></a>
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon, cat_icon %}
+{% block title %}Home{% endblock %}
+
+{% block content %}
+{% set sample = featured_offers[0] if featured_offers else None %}
+<section class="landing-hero">
+  <div class="landing-top">
+    <div class="landing-copy hero-enter">
+      <p class="eyebrow">Peer Time-Credit Exchange</p>
+      <h1 class="landing-title">Teach a little. Learn a lot.</h1>
+      <p class="landing-lead">
+        Trade one hour of what you know for one hour you want to learn. Start with 10 time credits and keep every session in an auditable ledger.
+      </p>
+      <div class="landing-cta">
+        <a href="{{ url_for('marketplace') }}" class="btn btn-primary">
+          {{ icon('marketplace', 16) }}<span>Browse Marketplace</span>
+        </a>
+        {% if current_member %}
+          <a href="{{ url_for('mentor_desk') }}" class="btn btn-ghost">
+            {{ icon('mentor', 16) }}<span>Teach a Skill</span>
+          </a>
+        {% else %}
+          <a href="{{ url_for('leaderboard') }}" class="btn btn-ghost">
+            {{ icon('mentors', 16) }}<span>Mentors</span>
+          </a>
+        {% endif %}
+      </div>
+
+      <ul class="fact-strip" aria-label="Key exchange rules">
+        <li>{{ icon('coins', 14) }} <strong>10 cr</strong> starting balance</li>
+        <li>{{ icon('calendar', 14) }} <strong>3 max</strong> active bookings</li>
+        <li>{{ icon('shield-check', 14) }} <strong>2-hr</strong> refund window</li>
+      </ul>
+    </div>
+
+    <div class="hero-visual-stage hero-enter-delay">
+      <figure class="card hero-art-frame">
+        <img
+          src="{{ url_for('static', filename='images/peer-exchange.jpg') }}"
+          alt="Two students seated at a study table exchanging skills using an open laptop, notebook, and guitar"
+          width="960"
+          height="720"
+          class="hero-art-img"
+        >
+      </figure>
+
+      {% if sample %}
+        <div class="card hero-float-card" aria-label="Featured live session preview">
+          <div class="preview-bar">
+            <span class="preview-label">Live Offer</span>
+            <span class="chip chip-blue">{{ icon('calendar', 12) }} {{ sample.open_slots }} open</span>
+          </div>
+          <div class="preview-offer-title">{{ sample.title }}</div>
+          <div class="preview-offer-meta">
+            <span class="avatar avatar-{{ (sample.mentor_id % 6) + 1 }}" aria-hidden="true">{{ sample.mentor_name | initials }}</span>
+            <span>{{ sample.mentor_name }}</span>
+            <span class="meta-pill">{{ icon('clock', 12) }} {{ sample.duration_min }} min</span>
+            <span class="meta-pill meta-cost">{{ icon('coins', 12) }} {{ sample.cost_credits }} cr</span>
+            {% if sample.avg_rating is not none %}
+              <span class="stars rating-inline">{{ icon('star', 13) }} {{ "%.1f"|format(sample.avg_rating) }}</span>
+            {% endif %}
+          </div>
+          <div class="preview-footer">
+            <span class="muted inline-icon-text">{{ cat_icon(sample.category, 13) }} {{ sample.level }} · {{ sample.category }}</span>
+            <a href="{{ url_for('offer_detail', offer_id=sample.id) }}" class="preview-link">
+              <span>Book slot</span>{{ icon('arrow-right', 14) }}
+            </a>
+          </div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="section-block showcase-band" aria-labelledby="showcase-heading">
+  <div class="showcase-grid">
+    <div class="card ui-mockup-window" aria-label="SkillSwap ledger and mentor workflow preview">
+      <div class="mockup-chrome">
+        <span class="mockup-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="mockup-url">skillswap / wallet &amp; mentor desk</span>
+      </div>
+      <div class="mockup-body">
+        <div class="mockup-panel">
+          <div class="preview-bar">
+            <span class="preview-label inline-icon-text">{{ icon('wallet', 13) }} Credit Wallet</span>
+            <span class="preview-stat">{{ platform_stats.offers_count }} offers · {{ platform_stats.open_slots_count }} open</span>
+          </div>
+          <div class="ledger-mini-rows">
+            <div class="ledger-mini-row">
+              <span class="chip chip-blue">{{ icon('arrow-down-left', 12) }} Booking</span>
+              <span class="ledger-mini-title">{{ sample.title if sample else 'Figma UI Design Starter' }}</span>
+              <span class="amt-neg">-{{ sample.cost_credits if sample else 3 }} cr</span>
+            </div>
+            <div class="ledger-mini-row">
+              <span class="chip chip-green">{{ icon('arrow-up-right', 12) }} Earning</span>
+              <span class="ledger-mini-title">Python for Absolute Beginners</span>
+              <span class="amt-pos">+3 cr</span>
+            </div>
+            <div class="ledger-mini-row ledger-mini-total">
+              <span class="muted inline-icon-text">{{ icon('check-circle', 13) }} Reconciled: 10 + 0 ledger</span>
+              <strong>10 cr</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="mockup-panel mockup-panel-muted">
+          <div class="preview-bar">
+            <span class="preview-label inline-icon-text">{{ icon('mentor', 13) }} Mentor Desk</span>
+            <span class="chip chip-green">{{ icon('clock', 12) }} After start</span>
+          </div>
+          <div class="mockup-mentor-row">
+            <div>
+              <strong>Kabir Singh</strong>
+              <div class="muted">Python for Beginners · Started 30m ago</div>
+            </div>
+            <span class="btn btn-primary btn-sm mockup-btn-static">{{ icon('check-circle', 13) }} Mark completed</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="showcase-diagram-col">
+      <h2 id="showcase-heading">How credits stay honest</h2>
+      <p class="subtitle">Credits are deducted on booking and released to the mentor only when the session is completed.</p>
+      <figure class="diagram-frame">
+        <img
+          src="{{ url_for('static', filename='images/exchange-cycle.svg') }}"
+          alt="Diagram showing credits deducted from the learner on booking, held during the session, transferred to the mentor on completion, or refunded under the 2-hour rule"
+          width="560"
+          height="220"
+          loading="lazy"
+          class="diagram-img"
+        >
+      </figure>
+    </div>
+  </div>
+</section>
+
+{% if featured_offers %}
+<section class="section-block" aria-labelledby="featured-heading">
+  <div class="section-header">
+    <h2 id="featured-heading">Open Sessions</h2>
+    <a href="{{ url_for('marketplace') }}" class="btn btn-ghost btn-sm">
+      <span>All {{ platform_stats.offers_count }} offers</span>{{ icon('arrow-right', 14) }}
+    </a>
+  </div>
+
+  <div class="offer-grid">
+    {% for offer in featured_offers %}
+      {% set is_owner = current_member and offer.mentor_id == current_member.id %}
+      <article class="card offer-card reveal-item">
+        <div class="offer-card-top">
+          <span class="tag">{{ cat_icon(offer.category) }}<span>{{ offer.category }}</span></span>
+          {% if is_owner %}
+            <span class="chip chip-grey">{{ icon('lock', 12) }} Your offer</span>
+          {% else %}
+            <span class="chip chip-blue">{{ icon('calendar', 12) }} {{ offer.open_slots }} open</span>
+          {% endif %}
+        </div>
+
+        <h3 class="offer-title">
+          <a href="{{ url_for('offer_detail', offer_id=offer.id) }}">{{ offer.title }}</a>
+        </h3>
+
+        <div class="mentor-row">
+          <span class="avatar avatar-{{ (offer.mentor_id % 6) + 1 }}" aria-hidden="true">{{ offer.mentor_name | initials }}</span>
+          <span class="offer-mentor">{{ offer.mentor_name }}</span>
+        </div>
+
+        <div class="offer-meta">
+          <span class="meta-pill">{{ offer.level }}</span>
+          <span class="meta-pill">{{ icon('clock', 12) }} {{ offer.duration_min }} min</span>
+          <span class="meta-pill meta-cost">{{ icon('coins', 12) }} {{ offer.cost_credits }} cr</span>
+          <span class="meta-rating">
+            {% if offer.avg_rating is not none %}
+              <span class="stars rating-inline">{{ icon('star', 13) }} {{ "%.1f"|format(offer.avg_rating) }}</span>
+              <span class="muted">({{ offer.rating_count }})</span>
+            {% else %}
+              <span class="muted">No ratings</span>
+            {% endif %}
+          </span>
+        </div>
+
+        <div class="offer-card-actions">
+          <a href="{{ url_for('offer_detail', offer_id=offer.id) }}" class="btn {{ 'btn-ghost' if is_owner else 'btn-primary' }} btn-block">
+            {{ 'View slots (Your offer)' if is_owner else ('View & Book · ' ~ offer.cost_credits ~ ' cr') }}
+          </a>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

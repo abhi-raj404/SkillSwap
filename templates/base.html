@@ -1,0 +1,164 @@
+{% from "_icons.html" import brand_logo_svg, icon %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}SkillSwap{% endblock %} — Peer Skill Exchange</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <script src="{{ url_for('static', filename='theme-init.js') }}"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <div class="top-strip">
+    {% if demo_mode %}
+      <span class="demo-note" title="Fictional demo members and sample credits; not real authentication">Demo workspace</span>
+    {% endif %}
+    <div id="enrolment-badge">Roll No. {{ enrolment_id }}</div>
+  </div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand-row">
+        <a href="{{ url_for('landing') }}" class="brand-logo">
+          <span class="brand-mark-wrap" aria-hidden="true">{{ brand_logo_svg(26) }}</span>
+          <span>SkillSwap</span>
+        </a>
+        {% if current_member %}
+          <a href="{{ url_for('wallet') }}" class="balance-pill" title="Current credit balance">
+            {{ icon('coins', 14) }}
+            <strong>{{ current_balance }}</strong> cr
+          </a>
+        {% endif %}
+      </div>
+
+      <nav class="main-nav" aria-label="Primary">
+        <a href="{{ url_for('landing') }}" class="nav-link {% if active_page == 'home' %}active{% endif %}" {% if active_page == 'home' %}aria-current="page"{% endif %}>
+          {{ icon('home', 14) }}<span>Home</span>
+        </a>
+        <a href="{{ url_for('marketplace') }}" class="nav-link {% if active_page == 'marketplace' %}active{% endif %}" {% if active_page == 'marketplace' %}aria-current="page"{% endif %}>
+          {{ icon('marketplace', 14) }}<span>Marketplace</span>
+        </a>
+        {% if current_member %}
+          <a href="{{ url_for('wallet') }}" class="nav-link {% if active_page == 'wallet' %}active{% endif %}" {% if active_page == 'wallet' %}aria-current="page"{% endif %}>
+            {{ icon('wallet', 14) }}<span>Wallet</span>
+          </a>
+          <a href="{{ url_for('my_sessions') }}" class="nav-link {% if active_page == 'my_sessions' %}active{% endif %}" {% if active_page == 'my_sessions' %}aria-current="page"{% endif %}>
+            {{ icon('sessions', 14) }}<span>My Sessions</span>
+          </a>
+          <a href="{{ url_for('mentor_desk') }}" class="nav-link {% if active_page == 'mentor' %}active{% endif %}" {% if active_page == 'mentor' %}aria-current="page"{% endif %}>
+            {{ icon('mentor', 14) }}<span>Mentor Desk</span>
+          </a>
+        {% endif %}
+        <a href="{{ url_for('leaderboard') }}" class="nav-link {% if active_page == 'leaderboard' %}active{% endif %}" {% if active_page == 'leaderboard' %}aria-current="page"{% endif %}>
+          {{ icon('mentors', 14) }}<span>Mentors</span>
+        </a>
+      </nav>
+
+      <div class="header-controls">
+        {% if demo_mode %}
+          <form action="{{ url_for('switch_member') }}" method="post" class="member-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="member-select" class="sr-only">Switch demo member</label>
+            <select id="member-select" name="member_id">
+              {% for m in members %}
+                <option value="{{ m.id }}" {% if current_member and m.id == current_member.id %}selected{% endif %}>
+                  {{ m.name }}
+                </option>
+              {% endfor %}
+            </select>
+            <noscript><button type="submit" class="btn btn-sm">Switch</button></noscript>
+          </form>
+        {% endif %}
+
+        <button
+          type="button"
+          id="theme-toggle"
+          class="btn btn-ghost btn-sm"
+          aria-label="Toggle dark mode"
+          title="Switch between light and dark appearance"
+        >
+          <span class="theme-icon-light">{{ icon('moon', 14) }}<span>Dark</span></span>
+          <span class="theme-icon-dark">{{ icon('sun', 14) }}<span>Light</span></span>
+        </button>
+
+        {% if demo_mode %}
+          <form action="{{ url_for('admin_reset') }}" method="post" class="reset-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button
+              type="submit"
+              class="btn btn-ghost btn-sm"
+              data-confirm="Reset all demo data to the initial seeded state?"
+            >
+              {{ icon('refresh', 14) }}<span>Reset</span>
+            </button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container main-content" tabindex="-1">
+    {% if is_ephemeral_db %}
+      <div class="flash flash-warning" role="status">
+        <span>Preview mode: temporary storage is active. Set <code>DATABASE_URL</code> for persistence across restarts.</span>
+      </div>
+    {% endif %}
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-stack">
+          {% for cat, msg in messages %}
+            <div
+              class="flash flash-{{ cat }}"
+              role="{{ 'alert' if cat == 'error' else 'status' }}"
+            >
+              <span class="flash-msg">
+                {{ icon('x-circle' if cat == 'error' else 'check-circle', 16) }}
+                <span>{{ msg }}</span>
+              </span>
+              <button type="button" class="flash-close" aria-label="Dismiss message">&times;</button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span class="footer-brand">{{ brand_logo_svg(18) }} SkillSwap · Peer time-credit exchange</span>
+      <span class="footer-links">
+        <a href="{{ url_for('marketplace') }}">Marketplace</a>
+        <span aria-hidden="true">·</span>
+        <a href="{{ url_for('leaderboard') }}">Mentors</a>
+        {% if demo_mode %}
+          <span aria-hidden="true">·</span>
+          <a href="{{ url_for('admin_integrity') }}">{{ icon('integrity', 13) }} Integrity Check</a>
+        {% endif %}
+      </span>
+    </div>
+  </footer>
+
+  <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-message">
+    <div class="confirm-dialog-box">
+      <h2 id="confirm-dialog-title">Confirm Action</h2>
+      <p id="confirm-dialog-message"></p>
+      <div class="confirm-dialog-actions">
+        <button type="button" id="confirm-dialog-cancel" class="btn btn-ghost">Cancel</button>
+        <button type="button" id="confirm-dialog-ok" class="btn btn-primary">Confirm</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Credit Wallet{% endblock %}
+
+{% block content %}
+<section class="hero-bar">
+  <div>
+    <h1>Credit Wallet</h1>
+    <p class="subtitle">Every credit earned, spent, or refunded is recorded in your ledger.</p>
+  </div>
+  <div class="wallet-balance-box">
+    <span class="muted">Current Balance</span>
+    <div class="big-balance">{{ wallet.balance }} <small>credit{{ '' if wallet.balance == 1 else 's' }}</small></div>
+  </div>
+</section>
+
+<div class="kpi-grid">
+  <div class="card kpi-card">
+    <span class="muted inline-icon-text">{{ icon('coins', 14) }} Starting Credits</span>
+    <strong class="kpi-val">{{ wallet.starting_credits }}</strong>
+  </div>
+  <div class="card kpi-card">
+    <span class="muted inline-icon-text">{{ icon('arrow-up-right', 14) }} Earned Teaching</span>
+    <strong class="kpi-val amt-pos">+{{ wallet.total_earned }}</strong>
+  </div>
+  <div class="card kpi-card">
+    <span class="muted inline-icon-text">{{ icon('arrow-down-left', 14) }} Spent Learning</span>
+    <strong class="kpi-val amt-neg">-{{ wallet.total_spent }}</strong>
+  </div>
+  <div class="card kpi-card">
+    <span class="muted inline-icon-text">{{ icon('lock', 14) }} Held in Active Bookings</span>
+    <strong class="kpi-val">{{ wallet.held_credits }}</strong>
+  </div>
+</div>
+
+<section class="section-block">
+  <div class="section-header">
+    <h2>Transaction Ledger</h2>
+    {% if wallet.entries %}
+      <a href="{{ url_for('wallet_export_csv') }}" class="btn btn-ghost btn-sm">{{ icon('download', 14) }}<span>Export CSV</span></a>
+    {% endif %}
+  </div>
+
+  {% if wallet.entries %}
+    <div class="table-wrap">
+      <table class="responsive-table">
+        <thead>
+          <tr>
+            <th>Date &amp; Time</th>
+            <th>Type</th>
+            <th>Amount</th>
+            <th>Related Session</th>
+            <th>Running Balance</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for entry in wallet.entries %}
+            <tr>
+              <td data-label="Date &amp; Time">{{ entry.created_at | local_dt }}</td>
+              <td data-label="Type">
+                {% if entry.entry_type == 'BOOKING' %}
+                  <span class="chip chip-blue">{{ icon('arrow-down-left', 12) }} Booking</span>
+                {% elif entry.entry_type == 'REFUND' %}
+                  <span class="chip chip-grey">{{ icon('rotate-ccw', 12) }} Refund</span>
+                {% else %}
+                  <span class="chip chip-green">{{ icon('arrow-up-right', 12) }} Earning</span>
+                {% endif %}
+              </td>
+              <td data-label="Amount" class="{{ 'amt-pos' if entry.amount > 0 else ('amt-neg' if entry.amount < 0 else '') }}">
+                {{ '+' if entry.amount > 0 else '' }}{{ entry.amount }}
+              </td>
+              <td data-label="Related Session">
+                {% if entry.booking_code %}
+                  <code>{{ entry.booking_code }}</code> — {{ entry.offer_title }}
+                  {% if entry.amount == 0 %}
+                    <div class="muted">{{ entry.note }}</div>
+                  {% endif %}
+                {% else %}
+                  {{ entry.note }}
+                {% endif %}
+              </td>
+              <td data-label="Running Balance"><strong>{{ entry.running_balance }}</strong></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="reconcile-bar inline-icon-text">
+      {{ icon('check-circle', 16) }}
+      <span>
+        Reconciliation:
+        <strong>{{ wallet.starting_credits }}</strong> starting credits
+        + <strong>{{ wallet.ledger_sum }}</strong> from ledger
+        = <strong>{{ wallet.balance }}</strong> credit{{ '' if wallet.balance == 1 else 's' }}
+      </span>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <p>No transactions yet. Book your first session.</p>
+      <a href="{{ url_for('marketplace') }}" class="btn btn-primary">{{ icon('marketplace', 15) }}<span>Browse Marketplace</span></a>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

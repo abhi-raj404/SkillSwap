@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon, cat_icon %}
+{% block title %}Mentor Desk{% endblock %}
+
+{% block content %}
+<section class="hero-bar">
+  <div>
+    <h1>Mentor Desk</h1>
+    <p class="subtitle">Publish skill offers, manage your schedule, and complete taught sessions.</p>
+  </div>
+</section>
+
+<div class="kpi-grid">
+  <div class="card kpi-card">
+    <span class="muted inline-icon-text">{{ icon('mentor', 14) }} Published Offers</span>
+    <strong class="kpi-val">{{ mentor_stats.published_offers }}</strong>
+  </div>
+  <div class="card kpi-card">
+    <span class="muted inline-icon-text">{{ icon('calendar', 14) }} Upcoming Sessions</span>
+    <strong class="kpi-val">{{ mentor_stats.upcoming_bookings }}</strong>
+  </div>
+  <div class="card kpi-card">
+    <span class="muted inline-icon-text">{{ icon('check-circle', 14) }} Sessions Taught</span>
+    <strong class="kpi-val">{{ mentor_stats.completed_taught }}</strong>
+  </div>
+  <div class="card kpi-card">
+    <span class="muted inline-icon-text">{{ icon('arrow-up-right', 14) }} Credits Earned</span>
+    <strong class="kpi-val amt-pos">+{{ mentor_stats.credits_earned }}</strong>
+  </div>
+</div>
+
+<div class="mentor-grid">
+  <section class="card">
+    <h2>Create a New Offer</h2>
+    <form method="post" action="{{ url_for('create_offer_route') }}" class="stack-form" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group {% if field_errors.get('title') %}has-error{% endif %}">
+        <label for="title">Skill Title</label>
+        <input
+          type="text"
+          id="title"
+          name="title"
+          value="{{ form_data.get('title', '') }}"
+          placeholder="e.g. Intro to SQL Queries"
+          required
+          minlength="3"
+          maxlength="60"
+          {% if field_errors.get('title') %}aria-invalid="true" aria-describedby="err-title"{% endif %}
+        >
+        {% if field_errors.get('title') %}
+          <div id="err-title" class="field-error">{{ field_errors['title'] }}</div>
+        {% endif %}
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group {% if field_errors.get('category') %}has-error{% endif %}">
+          <label for="category">Category</label>
+          <select id="category" name="category" required {% if field_errors.get('category') %}aria-invalid="true" aria-describedby="err-category"{% endif %}>
+            <option value="">Choose category</option>
+            {% for cat in categories %}
+              <option value="{{ cat }}" {% if form_data.get('category') == cat %}selected{% endif %}>{{ cat }}</option>
+            {% endfor %}
+          </select>
+          {% if field_errors.get('category') %}
+            <div id="err-category" class="field-error">{{ field_errors['category'] }}</div>
+          {% endif %}
+        </div>
+
+        <div class="form-group {% if field_errors.get('level') %}has-error{% endif %}">
+          <label for="level">Level</label>
+          <select id="level" name="level" required {% if field_errors.get('level') %}aria-invalid="true" aria-describedby="err-level"{% endif %}>
+            <option value="">Choose level</option>
+            {% for lvl in levels %}
+              <option value="{{ lvl }}" {% if form_data.get('level') == lvl %}selected{% endif %}>{{ lvl }}</option>
+            {% endfor %}
+          </select>
+          {% if field_errors.get('level') %}
+            <div id="err-level" class="field-error">{{ field_errors['level'] }}</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group {% if field_errors.get('duration_min') %}has-error{% endif %}">
+          <label for="duration_min">Duration (minutes)</label>
+          <select id="duration_min" name="duration_min" required {% if field_errors.get('duration_min') %}aria-invalid="true" aria-describedby="err-duration"{% endif %}>
+            {% for dur in durations %}
+              <option value="{{ dur }}" {% if form_data.get('duration_min')|string == dur|string %}selected{% endif %}>{{ dur }} minutes</option>
+            {% endfor %}
+          </select>
+          {% if field_errors.get('duration_min') %}
+            <div id="err-duration" class="field-error">{{ field_errors['duration_min'] }}</div>
+          {% endif %}
+        </div>
+
+        <div class="form-group {% if field_errors.get('cost_credits') %}has-error{% endif %}">
+          <label for="cost_credits">Credit Cost (1–5)</label>
+          <input
+            type="number"
+            id="cost_credits"
+            name="cost_credits"
+            min="1"
+            max="5"
+            step="1"
+            value="{{ form_data.get('cost_credits', '2') }}"
+            required
+            {% if field_errors.get('cost_credits') %}aria-invalid="true" aria-describedby="err-cost"{% endif %}
+          >
+          {% if field_errors.get('cost_credits') %}
+            <div id="err-cost" class="field-error">{{ field_errors['cost_credits'] }}</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="form-group {% if field_errors.get('description') %}has-error{% endif %}">
+        <label for="description">Description (optional)</label>
+        <textarea id="description" name="description" rows="2" maxlength="1000" placeholder="What will the learner walk away with?" {% if field_errors.get('description') %}aria-invalid="true" aria-describedby="err-desc"{% endif %}>{{ form_data.get('description', '') }}</textarea>
+        {% if field_errors.get('description') %}
+          <div id="err-desc" class="field-error">{{ field_errors['description'] }}</div>
+        {% endif %}
+      </div>
+
+      <div class="form-group {% if field_errors.get('slots') %}has-error{% endif %}">
+        <label for="slot-0">Available Time Slots (within next 7 days · {{ timezone_name }})</label>
+        <div id="slot-inputs" class="slot-inputs">
+          {% set saved_slots = form_data.get('slots', ['']) %}
+          {% for val in saved_slots %}
+            <div class="slot-input-row">
+              <input
+                type="datetime-local"
+                id="slot-{{ loop.index0 }}"
+                name="slots"
+                value="{{ val }}"
+                {% if field_errors.get('slots') %}aria-invalid="true" aria-describedby="err-slots"{% endif %}
+              >
+            </div>
+          {% endfor %}
+        </div>
+        <div class="muted">Enter slots between now and 7 days ahead. Back-to-back slots are allowed.</div>
+        {% if field_errors.get('slots') %}
+          <div id="err-slots" class="field-error">{{ field_errors['slots'] }}</div>
+        {% endif %}
+        <button type="button" id="add-slot-btn" class="btn btn-ghost btn-sm">{{ icon('plus', 13) }}<span>Add another slot</span></button>
+      </div>
+
+      <button type="submit" class="btn btn-primary">{{ icon('check-circle', 15) }}<span>Publish Offer</span></button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>My Offers</h2>
+    {% if my_offers %}
+      <ul class="compact-list">
+        {% for o in my_offers %}
+          <li class="compact-item">
+            <div>
+              <a href="{{ url_for('offer_detail', offer_id=o.id) }}"><strong>{{ o.title }}</strong></a>
+              <div class="muted inline-icon-text">{{ cat_icon(o.category, 12) }}<span>{{ o.category }} · {{ o.level }} · {{ o.duration_min }}m · {{ o.cost_credits }} cr</span></div>
+            </div>
+            <div class="compact-right">
+              <span class="chip {{ 'chip-red' if o.open_slots == 0 else 'chip-blue' }}">
+                {{ o.open_slots }} open
+              </span>
+              <div class="muted">
+                {% if o.avg_rating is not none %}
+                  <span class="stars rating-inline">{{ icon('star', 12) }} {{ "%.1f"|format(o.avg_rating) }}</span> ({{ o.rating_count }})
+                {% else %}
+                  No ratings yet
+                {% endif %}
+              </div>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="empty-state">
+        <p>You haven't published any skill offers yet.</p>
+      </div>
+    {% endif %}
+  </section>
+</div>
+
+<section class="section-block">
+  <h2>Bookings on My Offers</h2>
+  {% if mentor_bookings %}
+    <div class="table-wrap">
+      <table class="responsive-table">
+        <thead>
+          <tr>
+            <th>Booking ID</th>
+            <th>Learner</th>
+            <th>Skill</th>
+            <th>Start Time</th>
+            <th>Credits</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in mentor_bookings %}
+            <tr>
+              <td data-label="Booking ID"><code>{{ b.booking_code }}</code></td>
+              <td data-label="Learner">{{ b.learner_name }}</td>
+              <td data-label="Skill">{{ b.offer_title }}</td>
+              <td data-label="Start Time">
+                <div>{{ b.start_utc | local_dt }}</div>
+                <div class="muted">{{ b.start_utc | relative_time }}</div>
+              </td>
+              <td data-label="Credits">{{ b.cost_paid }}</td>
+              <td data-label="Status">
+                {% if b.status == 'Booked' %}
+                  <span class="chip chip-blue">{{ icon('calendar', 12) }} Booked</span>
+                {% elif b.status == 'Completed' %}
+                  <span class="chip chip-green">{{ icon('check-circle', 12) }} Completed</span>
+                {% else %}
+                  <span class="chip chip-grey">{{ icon('x-circle', 12) }} Cancelled</span>
+                {% endif %}
+              </td>
+              <td data-label="Action">
+                {% if b.status == 'Booked' %}
+                  {% if b.can_complete %}
+                    <form method="post" action="{{ url_for('complete_booking_route', booking_id=b.id) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="btn btn-primary btn-sm">
+                        {{ icon('check-circle', 13) }}<span>Mark completed</span>
+                      </button>
+                    </form>
+                  {% else %}
+                    <button
+                      type="button"
+                      class="btn btn-disabled btn-sm"
+                      disabled
+                      title="Available after {{ b.start_utc | local_dt }}"
+                    >
+                      Mark completed
+                    </button>
+                    <div class="muted">Starts {{ b.start_utc | local_dt }}</div>
+                  {% endif %}
+                {% else %}
+                  <span class="muted">—</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <p>No learners have booked your offers yet.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon, cat_icon %}
+{% block title %}Skill Marketplace{% endblock %}
+
+{% block content %}
+<section id="marketplace-offers" class="hero-bar">
+  <div>
+    <h1>Skill Marketplace</h1>
+    <p class="subtitle">Showing {{ offers|length }} peer session{{ '' if offers|length == 1 else 's' }} across {{ categories|length }} categories.</p>
+  </div>
+  {% if current_member %}
+    <div class="hero-meta inline-icon-text">
+      {{ icon('user', 14) }}
+      <span>Active member: <strong>{{ current_member.name }}</strong> · <strong>{{ current_balance }}</strong> credit{{ '' if current_balance == 1 else 's' }}</span>
+    </div>
+  {% endif %}
+</section>
+
+{% if recommended %}
+<section class="recommended-section" aria-label="Suggested for you">
+  <div class="section-header">
+    <h2>Suggested for {{ current_member.name }}</h2>
+  </div>
+  <div class="offer-grid recommend-grid">
+    {% for offer in recommended %}
+      <article class="card offer-card offer-card-featured">
+        <div class="offer-card-top">
+          <span class="tag">{{ cat_icon(offer.category) }}<span>{{ offer.recommend_reason }}</span></span>
+          <span class="chip chip-blue">{{ icon('calendar', 12) }} {{ offer.open_slots }} open</span>
+        </div>
+        <h3 class="offer-title">
+          <a href="{{ url_for('offer_detail', offer_id=offer.id) }}">{{ offer.title }}</a>
+        </h3>
+        <div class="mentor-row">
+          <span class="avatar avatar-{{ (offer.mentor_id % 6) + 1 }}" aria-hidden="true">{{ offer.mentor_name | initials }}</span>
+          <span class="offer-mentor">{{ offer.mentor_name }} · {{ offer.duration_min }}m · <strong>{{ offer.cost_credits }} cr</strong></span>
+        </div>
+        <div class="offer-card-actions">
+          <a href="{{ url_for('offer_detail', offer_id=offer.id) }}" class="btn btn-ghost btn-sm btn-block">
+            <span>View slots ({{ offer.cost_credits }} cr)</span>{{ icon('arrow-right', 13) }}
+          </a>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<div class="category-pills" aria-label="Quick category filter">
+  <a href="{{ url_for('marketplace', q=search, level=level, sort=sort) }}" class="pill-link {% if not category %}active{% endif %}">
+    {{ icon('marketplace', 13) }}<span>All</span>
+  </a>
+  {% for cat in categories %}
+    <a href="{{ url_for('marketplace', q=search, category=cat, level=level, sort=sort) }}" class="pill-link {% if category == cat %}active{% endif %}">
+      {{ cat_icon(cat, 13) }}<span>{{ cat }}</span>
+    </a>
+  {% endfor %}
+</div>
+
+<form method="get" action="{{ url_for('marketplace') }}" class="filter-bar">
+  <div class="filter-field filter-search">
+    <label for="q">Search</label>
+    <input
+      type="search"
+      id="q"
+      name="q"
+      value="{{ search }}"
+      placeholder="Skill title or mentor..."
+    >
+  </div>
+
+  <div class="filter-field">
+    <label for="category">Category</label>
+    <select id="category" name="category" data-auto-submit="true">
+      <option value="">All categories</option>
+      {% for cat in categories %}
+        <option value="{{ cat }}" {% if category == cat %}selected{% endif %}>{{ cat }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <div class="filter-field">
+    <label for="level">Level</label>
+    <select id="level" name="level" data-auto-submit="true">
+      <option value="">All levels</option>
+      {% for lvl in levels %}
+        <option value="{{ lvl }}" {% if level == lvl %}selected{% endif %}>{{ lvl }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <div class="filter-field">
+    <label for="sort">Sort by</label>
+    <select id="sort" name="sort" data-auto-submit="true">
+      <option value="rating_desc" {% if sort == 'rating_desc' %}selected{% endif %}>Rating: High to Low</option>
+      <option value="cost_asc" {% if sort == 'cost_asc' %}selected{% endif %}>Credits: Low to High</option>
+      <option value="cost_desc" {% if sort == 'cost_desc' %}selected{% endif %}>Credits: High to Low</option>
+    </select>
+  </div>
+
+  <div class="filter-actions">
+    <button type="submit" class="btn btn-primary">{{ icon('search', 14) }}<span>Apply</span></button>
+    {% if has_filters or sort != 'rating_desc' %}
+      <a href="{{ url_for('marketplace') }}" class="btn btn-ghost">Clear</a>
+    {% endif %}
+  </div>
+</form>
+
+{% if offers %}
+  <div class="offer-grid">
+    {% for offer in offers %}
+      {% set is_owner = current_member and offer.mentor_id == current_member.id %}
+      <article class="card offer-card">
+        <div class="offer-card-top">
+          <span class="tag">{{ cat_icon(offer.category) }}<span>{{ offer.category }}</span></span>
+          {% if offer.open_slots == 0 %}
+            <span class="chip chip-red">{{ icon('x-circle', 12) }} Fully Booked</span>
+          {% elif is_owner %}
+            <span class="chip chip-grey">{{ icon('lock', 12) }} Your offer</span>
+          {% else %}
+            <span class="chip chip-blue">{{ icon('calendar', 12) }} {{ offer.open_slots }} open</span>
+          {% endif %}
+        </div>
+
+        <h2 class="offer-title">
+          <a href="{{ url_for('offer_detail', offer_id=offer.id) }}">{{ offer.title }}</a>
+        </h2>
+
+        <div class="mentor-row">
+          <span class="avatar avatar-{{ (offer.mentor_id % 6) + 1 }}" aria-hidden="true">{{ offer.mentor_name | initials }}</span>
+          <span class="offer-mentor">{{ offer.mentor_name }}</span>
+        </div>
+
+        <div class="offer-meta">
+          <span class="meta-pill">{{ offer.level }}</span>
+          <span class="meta-pill">{{ icon('clock', 12) }} {{ offer.duration_min }} min</span>
+          <span class="meta-pill meta-cost">{{ icon('coins', 12) }} {{ offer.cost_credits }} cr</span>
+          <span class="meta-rating">
+            {% if offer.avg_rating is not none %}
+              <span class="stars rating-inline" aria-label="Rated {{ offer.avg_rating }} out of 5">{{ icon('star', 13) }} {{ "%.1f"|format(offer.avg_rating) }}</span>
+              <span class="muted">({{ offer.rating_count }})</span>
+            {% else %}
+              <span class="muted">No ratings yet</span>
+            {% endif %}
+          </span>
+        </div>
+
+        <div class="offer-card-actions">
+          {% if is_owner %}
+            <a href="{{ url_for('offer_detail', offer_id=offer.id) }}" class="btn btn-ghost btn-block">View slots (Your offer)</a>
+          {% elif offer.open_slots == 0 %}
+            <button type="button" class="btn btn-disabled btn-block" disabled title="All slots are currently booked">
+              Fully Booked
+            </button>
+          {% else %}
+            <a href="{{ url_for('offer_detail', offer_id=offer.id) }}" class="btn btn-primary btn-block">
+              <span>View &amp; Book · {{ offer.cost_credits }} cr</span>
+            </a>
+          {% endif %}
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="empty-state">
+    <p>No offers match your filters.</p>
+    <a href="{{ url_for('marketplace') }}" class="btn btn-primary">Clear filters</a>
+  </div>
+{% endif %}
+{% endblock %}

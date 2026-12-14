@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Mentors{% endblock %}
+
+{% block content %}
+<section class="hero-bar">
+  <div>
+    <h1>Mentors</h1>
+    <p class="subtitle">Ranked by completed teaching sessions, ratings, and credits earned.</p>
+  </div>
+  <a href="{{ url_for('marketplace') }}" class="btn btn-ghost btn-sm">{{ icon('marketplace', 14) }}<span>Browse Marketplace</span></a>
+</section>
+
+<div class="table-wrap">
+  <table class="responsive-table">
+    <thead>
+      <tr>
+        <th>Rank</th>
+        <th>Mentor</th>
+        <th>Completed Sessions</th>
+        <th>Average Rating</th>
+        <th>Credits Earned</th>
+        <th>Offers / Open Slots</th>
+        <th>Explore</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in mentors %}
+        <tr>
+          <td data-label="Rank">
+            <span class="rank-badge rank-{{ m.rank if m.rank <= 3 else 'other' }}">#{{ m.rank }}</span>
+          </td>
+          <td data-label="Mentor">
+            <div class="mentor-row">
+              <span class="avatar avatar-{{ (m.id % 6) + 1 }}" aria-hidden="true">{{ m.name | initials }}</span>
+              <strong>{{ m.name }}</strong>
+            </div>
+          </td>
+          <td data-label="Completed Sessions"><strong>{{ m.completed_taught }}</strong></td>
+          <td data-label="Average Rating">
+            {% if m.avg_rating is not none %}
+              <span class="stars rating-inline">{{ icon('star', 13) }} {{ "%.1f"|format(m.avg_rating) }}</span>
+              <span class="muted">({{ m.rating_count }})</span>
+            {% else %}
+              <span class="muted">No ratings yet</span>
+            {% endif %}
+          </td>
+          <td data-label="Credits Earned" class="amt-pos">+{{ m.credits_earned }}</td>
+          <td data-label="Offers / Open Slots">{{ m.offers_count }} offers · {{ m.open_slots }} open</td>
+          <td data-label="Explore">
+            <a href="{{ url_for('marketplace', q=m.name) }}" class="btn btn-ghost btn-sm"><span>View offers</span>{{ icon('arrow-right', 13) }}</a>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
